@@ -1,4 +1,4 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Observable, catchError, finalize, map, of, shareReplay, throwError, timeout } from 'rxjs';
 import { environment } from '../../environments/environment';
@@ -69,6 +69,15 @@ export class ProductService {
   private http = inject(HttpClient);
 
   readonly products = signal<Product[]>([]);
+
+  /**
+   * Filtro temporal exclusivo de visibilidad comercial de Alum.
+   * El catálogo íntegro permanece disponible para detalle, carrito y checkout.
+   * Sustituir por configuración de GuayaFlow cuando esté disponible.
+   */
+  readonly storefrontProducts = computed(() =>
+    this.products().filter(product => product.inStock)
+  );
   readonly departamentos = signal<ApiDepartamento[]>([]);
   readonly tallas = signal<ApiTalla[]>([]);
   readonly colores = signal<ApiColor[]>([]);
@@ -177,6 +186,27 @@ export class ProductService {
     this.lastSync.set(new Date());
   }
 
+  /** Orden natural de tallas: numéricas ascendentes y etiquetas textiles por progresión. */
+  private compareSizeLabels(a: string, b: string): number {
+    const labelA = a.trim().toUpperCase();
+    const labelB = b.trim().toUpperCase();
+    const numA = Number(labelA);
+    const numB = Number(labelB);
+    const isNumA = labelA !== '' && Number.isFinite(numA);
+    const isNumB = labelB !== '' && Number.isFinite(numB);
+
+    if (isNumA && isNumB) return numA - numB;
+    if (isNumA !== isNumB) return isNumA ? -1 : 1;
+
+    const order = ['XXXS', 'XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL', '4XL', '5XL', '6XL'];
+    const posA = order.indexOf(labelA);
+    const posB = order.indexOf(labelB);
+    if (posA !== -1 && posB !== -1) return posA - posB;
+    if (posA !== -1 || posB !== -1) return posA !== -1 ? -1 : 1;
+
+    return labelA.localeCompare(labelB, 'es-MX', { numeric: true, sensitivity: 'base' });
+  }
+
   private mapApiProduct(apiProd: ApiProducto, catalogData: ApiEcommerceResponse): Product {
     // GuayaFlow E-commerce Standard: el precio web sale exclusivamente de ecommerce_price.
     const parsedPrice = Number(apiProd.precio_ecommerce ?? 0);
@@ -252,7 +282,7 @@ export class ProductService {
         sizeSet.add(v.talla);
       }
     }
-    const sizes = Array.from(sizeSet);
+    const sizes = Array.from(sizeSet).sort((a, b) => this.compareSizeLabels(a, b));
 
     // 4. Resolve Images (with graceful fallback if URLs are empty or local container ports)
     let images: string[] = [];
@@ -365,23 +395,27 @@ export class ProductService {
     return this.products();
   }
 
+  getStorefrontProducts(): Product[] {
+    return this.storefrontProducts();
+  }
+
   getProductById(id: string): Product | undefined {
     const prods = this.products();
     return prods.find(p => p.id === id || String(p.numericId) === id || p.ref_code === id);
   }
 
   getFeaturedProducts(): Product[] {
-    const prods = this.products();
+    const prods = this.storefrontProducts();
     return prods.filter(p => p.isFeatured || p.isNew);
   }
 
   getNewArrivals(): Product[] {
-    const prods = this.products();
+    const prods = this.storefrontProducts();
     return prods.filter(p => p.isNew);
   }
 
   getRelatedProducts(currentId: string, category: string, limit = 3): Product[] {
-    const prods = this.products();
+    const prods = this.storefrontProducts();
     return prods
       .filter(p => p.id !== currentId && String(p.numericId) !== currentId)
       .slice(0, limit);

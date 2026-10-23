@@ -408,7 +408,7 @@ export class Home implements OnDestroy {
   readonly categoryCards = computed<HomeCategoryCard[]>(() => {
     const categories = new Map<string, { department: string; image?: string }>();
 
-    for (const product of this.productService.products()) {
+    for (const product of this.productService.storefrontProducts()) {
       const department = String(product.departamento || product.category || '').trim();
       if (!department) continue;
 

@@ -603,7 +603,7 @@ export class Catalogo {
   sortBy = signal<string>('featured');
   mobileFiltersOpen = signal<boolean>(false);
 
-  readonly allProducts = computed(() => this.productService.getProducts());
+  readonly allProducts = computed(() => this.productService.getStorefrontProducts());
 
   /**
    * Rango real de precios ecommerce presentes en los productos actuales.
