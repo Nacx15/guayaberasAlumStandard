@@ -347,7 +347,7 @@ import { ShippingPromo } from '../../components/shipping-promo/shipping-promo';
 
       <!-- Size Guide Modal Component -->
       @if (showSizeGuide()) {
-        <app-size-guide-modal (closeModal)="showSizeGuide.set(false)"></app-size-guide-modal>
+        <app-size-guide-modal [department]="product()?.departamento" (closeModal)="showSizeGuide.set(false)"></app-size-guide-modal>
       }
     </main>
   `

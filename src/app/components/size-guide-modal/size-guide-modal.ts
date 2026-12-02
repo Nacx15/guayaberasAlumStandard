@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
 @Component({
   selector: 'app-size-guide-modal',
@@ -15,6 +15,9 @@ import { ChangeDetectionStrategy, Component, output } from '@angular/core';
         <div class="text-center sm:text-left mb-6 pr-10">
           <span class="text-xs font-bold uppercase tracking-widest text-[#C9A87C]">GUAYABERAS ALUM</span>
           <h2 class="text-2xl font-serif font-bold text-white mt-1">Tabla de Medidas</h2>
+          @if (isWomenDepartment()) {
+            <p class="text-sm font-semibold text-[#C9A87C] mt-2">Vestidos con encaje (cm)</p>
+          }
           <p class="text-xs sm:text-sm text-stone-300 mt-1">Consulta las medidas de la prenda y compáralas antes de seleccionar tu talla.</p>
         </div>
 
@@ -23,15 +26,13 @@ import { ChangeDetectionStrategy, Component, output } from '@angular/core';
             <thead>
               <tr class="bg-[#C9A87C] text-[#0D131A] uppercase">
                 <th class="p-3 text-left">Medida</th>
-                <th class="p-3">Talla 36</th>
-                <th class="p-3">Talla 38</th>
-                <th class="p-3">Talla 40</th>
-                <th class="p-3">Talla 42</th>
-                <th class="p-3">Talla 44</th>
+                @for (size of sizes(); track size) {
+                  <th class="p-3">Talla {{ size }}</th>
+                }
               </tr>
             </thead>
             <tbody class="divide-y divide-stone-800 text-stone-200">
-              @for (row of measurements; track row.label) {
+              @for (row of measurements(); track row.label) {
                 <tr class="hover:bg-white/[0.03] transition-colors">
                   <th class="p-3 text-left font-bold uppercase text-[#C9A87C] bg-[#101720]">{{ row.label }}</th>
                   @for (value of row.values; track $index) {
@@ -61,7 +62,21 @@ import { ChangeDetectionStrategy, Component, output } from '@angular/core';
 export class SizeGuideModal {
   closeModal = output<void>();
 
-  readonly measurements = [
+  readonly department = input<string | undefined>(undefined);
+  readonly isWomenDepartment = computed(() => {
+    const department = this.department()?.trim().toLowerCase();
+    return department === 'damas' || department === 'dama';
+  });
+
+  readonly sizes = computed(() => this.isWomenDepartment()
+    ? ['32', '34', '36', '38', '40', '42']
+    : ['36', '38', '40', '42', '44']);
+
+  readonly measurements = computed(() => this.isWomenDepartment()
+    ? this.womenMeasurements
+    : this.menMeasurements);
+
+  private readonly menMeasurements = [
     { label: 'Largo de la prenda en centro trasero', values: ['69', '70', '71 1/2', '74', '77'] },
     { label: 'Ancho de pecho', values: ['111', '116', '121', '127', '134'] },
     { label: 'Ancho de cintura', values: ['107', '112', '117', '123', '129'] },
@@ -70,5 +85,16 @@ export class SizeGuideModal {
     { label: 'Largo manga larga', values: ['61 1/4', '62 1/4', '63 1/4', '64 3/4', '64 3/4'] },
     { label: 'Largo de hombro a hombro', values: ['44 1/2', '46', '48 1/2', '51', '53'] },
     { label: 'Boca de manga corta', values: ['18 1/2', '19 1/4', '20', '21', '21 3/4'] }
+  ];
+
+  // TODO: incorporar guías por tipo de prenda. Temporalmente, la tabla de
+  // vestidos con encaje se muestra para todo el departamento de Dama.
+  private readonly womenMeasurements = [
+    { label: 'Hombro', values: ['39', '41', '44', '46', '47', '48'] },
+    { label: 'Busto', values: ['94', '100', '106', '110', '114', '118'] },
+    { label: 'Cintura', values: ['92', '98', '102', '108', '113', '120'] },
+    { label: 'Cadera', values: ['102', '110', '116', '118', '124', '128'] },
+    { label: 'Largo', values: ['96', '98', '99', '100', '103', '104'] },
+    { label: 'Ancho bajo', values: ['110', '112', '118', '124', '128', '134'] }
   ];
 }
